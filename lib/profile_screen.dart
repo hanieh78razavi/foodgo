@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -22,13 +23,56 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final TextEditingController passwordController =
   TextEditingController(text: '●●●●●●●●●●');
 
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      nameController.text = prefs.getString('profile_name') ?? nameController.text;
+      emailController.text = prefs.getString('profile_email') ?? emailController.text;
+      addressController.text = prefs.getString('profile_address') ?? addressController.text;
+      passwordController.text = prefs.getString('profile_password') ?? passwordController.text;
+      final imagePath = prefs.getString('profile_image_path');
+      if (imagePath != null && imagePath.isNotEmpty) {
+        _profileImage = File(imagePath);
+      }
+    });
+  }
+
+  Future<void> _saveProfile() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('profile_name', nameController.text);
+    await prefs.setString('profile_email', emailController.text);
+    await prefs.setString('profile_address', addressController.text);
+    await prefs.setString('profile_password', passwordController.text);
+    await prefs.setString('profile_image_path', _profileImage?.path ?? '');
+  }
+
   Future<void> _pickImage() async {
     final pickedFile =
-    await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+        await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
     if (pickedFile != null) {
       setState(() {
         _profileImage = File(pickedFile.path);
       });
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('profile_image_path', _profileImage!.path);
+    }
+  }
+
+  Future<void> _captureImage() async {
+    final pickedFile =
+        await picker.pickImage(source: ImageSource.camera, imageQuality: 80);
+    if (pickedFile != null) {
+      setState(() {
+        _profileImage = File(pickedFile.path);
+      });
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('profile_image_path', _profileImage!.path);
     }
   }
 
@@ -36,6 +80,72 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() {
       _profileImage = null;
     });
+    SharedPreferences.getInstance().then((prefs) {
+      prefs.remove('profile_image_path');
+    });
+  }
+
+  void _showImageOptions() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library),
+                title: const Text('Choose from Gallery'),
+                onTap: () async {
+                  Navigator.of(context).pop();
+                  await _pickImage();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_camera),
+                title: const Text('Take a Photo'),
+                onTap: () async {
+                  Navigator.of(context).pop();
+                  await _captureImage();
+                },
+              ),
+              if (_profileImage != null)
+                ListTile(
+                  leading: const Icon(Icons.delete, color: Colors.red),
+                  title: const Text('Remove Photo'),
+                  onTap: () async {
+                    Navigator.of(context).pop();
+                    final shouldRemove = await showDialog<bool>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: const Text('Remove photo?'),
+                        content: const Text('This action cannot be undone.'),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(false),
+                            child: const Text('Cancel'),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(true),
+                            child: const Text('Remove'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (shouldRemove == true) {
+                      _removeImage();
+                    }
+                  },
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -55,31 +165,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               children: [
                 // عکس پروفایل با قابلیت افزودن/حذف
-                Stack(
-                  alignment: Alignment.bottomRight,
-                  children: [
-                    CircleAvatar(
-                      radius: 50,
-                      backgroundImage: _profileImage != null
-                          ? FileImage(_profileImage!)
-                          : const AssetImage('assets/profile.jpg')
-                      as ImageProvider,
-                      backgroundColor: Colors.black26,
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.add_a_photo, color: Colors.white),
-                          onPressed: _pickImage,
+                GestureDetector(
+                  onTap: _showImageOptions,
+                  child: Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      CircleAvatar(
+                        radius: 50,
+                        backgroundImage: _profileImage != null
+                            ? FileImage(_profileImage!)
+                            : null,
+                        backgroundColor: Colors.black26,
+                        child: _profileImage == null
+                            ? const Icon(Icons.person, size: 50, color: Colors.white)
+                            : null,
+                      ),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.black54,
+                          borderRadius: BorderRadius.circular(20),
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.delete, color: Colors.white),
-                          onPressed: _removeImage,
-                        ),
-                      ],
-                    ),
-                  ],
+                        padding: const EdgeInsets.all(6),
+                        child: const Icon(Icons.edit, color: Colors.white, size: 20),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 16),
 
@@ -109,8 +219,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         icon: const Icon(Icons.save),
                         label: const Text('Save Changes'),
-                        onPressed: () {
-                          // ذخیره تغییرات
+                        onPressed: () async {
+                          await _saveProfile();
+                          if (!mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(content: Text('Profile updated')),
                           );
