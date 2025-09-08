@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hasanbaba/product_one.dart';
+import 'package:hasanbaba/cart_page.dart';
 import 'package:hasanbaba/profile_screen.dart';
 
 class _FoodItemData {
@@ -10,6 +11,7 @@ class _FoodItemData {
   final String imagePath;
   final double rating;
   final _Category category;
+  final double price;
 
   const _FoodItemData({
     required this.id,
@@ -18,6 +20,7 @@ class _FoodItemData {
     required this.imagePath,
     required this.rating,
     required this.category,
+    required this.price,
   });
 }
 
@@ -45,6 +48,7 @@ class _HomeScreenState extends State<HomeScreen> {
       imagePath: 'assets/burger1.png',
       rating: 4.9,
       category: _Category.classics,
+      price: 8.99,
     ),
     _FoodItemData(
       id: 1,
@@ -53,6 +57,7 @@ class _HomeScreenState extends State<HomeScreen> {
       imagePath: 'assets/burger2.png',
       rating: 4.8,
       category: _Category.sliders,
+      price: 7.49,
     ),
     _FoodItemData(
       id: 2,
@@ -61,6 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
       imagePath: 'assets/burger1.png',
       rating: 4.6,
       category: _Category.combos,
+      price: 9.49,
     ),
     _FoodItemData(
       id: 3,
@@ -69,6 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
       imagePath: 'assets/burger2.png',
       rating: 4.5,
       category: _Category.combos,
+      price: 9.99,
     ),
     _FoodItemData(
       id: 4,
@@ -77,6 +84,7 @@ class _HomeScreenState extends State<HomeScreen> {
       imagePath: 'assets/burger1.png',
       rating: 4.7,
       category: _Category.classics,
+      price: 10.49,
     ),
     _FoodItemData(
       id: 5,
@@ -85,6 +93,7 @@ class _HomeScreenState extends State<HomeScreen> {
       imagePath: 'assets/burger2.png',
       rating: 4.4,
       category: _Category.sliders,
+      price: 8.49,
     ),
     _FoodItemData(
       id: 6,
@@ -93,6 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
       imagePath: 'assets/burger1.png',
       rating: 4.8,
       category: _Category.combos,
+      price: 11.49,
     ),
     _FoodItemData(
       id: 7,
@@ -101,6 +111,7 @@ class _HomeScreenState extends State<HomeScreen> {
       imagePath: 'assets/burger2.png',
       rating: 4.3,
       category: _Category.sliders,
+      price: 9.29,
     ),
     _FoodItemData(
       id: 8,
@@ -109,6 +120,7 @@ class _HomeScreenState extends State<HomeScreen> {
       imagePath: 'assets/burger1.png',
       rating: 4.6,
       category: _Category.classics,
+      price: 9.79,
     ),
     _FoodItemData(
       id: 9,
@@ -117,6 +129,7 @@ class _HomeScreenState extends State<HomeScreen> {
       imagePath: 'assets/burger2.png',
       rating: 4.2,
       category: _Category.classics,
+      price: 10.99,
     ),
     _FoodItemData(
       id: 10,
@@ -125,6 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
       imagePath: 'assets/burger1.png',
       rating: 4.1,
       category: _Category.sliders,
+      price: 8.19,
     ),
     _FoodItemData(
       id: 11,
@@ -133,6 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
       imagePath: 'assets/burger2.png',
       rating: 4.0,
       category: _Category.combos,
+      price: 9.59,
     ),
     _FoodItemData(
       id: 12,
@@ -141,6 +156,7 @@ class _HomeScreenState extends State<HomeScreen> {
       imagePath: 'assets/burger1.png',
       rating: 4.4,
       category: _Category.combos,
+      price: 9.69,
     ),
     _FoodItemData(
       id: 13,
@@ -149,21 +165,26 @@ class _HomeScreenState extends State<HomeScreen> {
       imagePath: 'assets/burger2.png',
       rating: 4.7,
       category: _Category.classics,
+      price: 8.99,
     ),
   ];
 
   List<_FoodItemData> get _filteredItems {
-    if (_searchQuery.trim().isEmpty) return _items;
-    final q = _searchQuery.toLowerCase();
-    final List<_FoodItemData> byText = _items
-        .where(
-          (it) =>
-              it.title.toLowerCase().contains(q) ||
-              it.subtitle.toLowerCase().contains(q),
-        )
-        .toList();
-    if (_selectedCategory == _Category.all) return byText;
-    return byText.where((it) => it.category == _selectedCategory).toList();
+    final String q = _searchQuery.trim().toLowerCase();
+    List<_FoodItemData> base = _items;
+    if (q.isNotEmpty) {
+      base = base
+          .where(
+            (it) =>
+                it.title.toLowerCase().contains(q) ||
+                it.subtitle.toLowerCase().contains(q),
+          )
+          .toList();
+    }
+    if (_selectedCategory != _Category.all) {
+      base = base.where((it) => it.category == _selectedCategory).toList();
+    }
+    return base;
   }
 
   @override
@@ -306,7 +327,13 @@ class _HomeScreenState extends State<HomeScreen> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => const ProductOnePage(),
+                                builder: (_) => ProductOnePage(
+                                  title: item.title,
+                                  subtitle: item.subtitle,
+                                  imagePath: item.imagePath,
+                                  rating: item.rating,
+                                  price: item.price,
+                                ),
                               ),
                             );
                           },
@@ -327,13 +354,14 @@ class _HomeScreenState extends State<HomeScreen> {
         unselectedItemColor: Colors.grey,
         currentIndex: _currentIndex,
         onTap: (index) {
+          if (index == 2) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const CartPage()),
+            );
+            return;
+          }
           setState(() => _currentIndex = index);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              duration: const Duration(milliseconds: 600),
-              content: Text('Selected tab: $index'),
-            ),
-          );
         },
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),

@@ -12,19 +12,26 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   File? _profileImage;
   final picker = ImagePicker();
+  bool _isEditing = false;
 
-  final TextEditingController nameController =
-  TextEditingController(text: 'Sophia Patel');
-  final TextEditingController emailController =
-  TextEditingController(text: 'sophiapatel@gmail.com');
-  final TextEditingController addressController =
-  TextEditingController(text: '123 Main St Apartment 4A, New York, NY');
-  final TextEditingController passwordController =
-  TextEditingController(text: '●●●●●●●●●●');
+  final TextEditingController nameController = TextEditingController(
+    text: 'Sophia Patel',
+  );
+  final TextEditingController emailController = TextEditingController(
+    text: 'sophiapatel@gmail.com',
+  );
+  final TextEditingController addressController = TextEditingController(
+    text: '123 Main St Apartment 4A, New York, NY',
+  );
+  final TextEditingController passwordController = TextEditingController(
+    text: '●●●●●●●●●●',
+  );
 
   Future<void> _pickImage() async {
-    final pickedFile =
-    await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+    final pickedFile = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 80,
+    );
     if (pickedFile != null) {
       setState(() {
         _profileImage = File(pickedFile.path);
@@ -41,6 +48,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFD32F2F),
+        elevation: 0,
+        title: const Text('Profile', style: TextStyle(color: Colors.white)),
+        actions: [
+          IconButton(
+            icon: Icon(
+              _isEditing ? Icons.check : Icons.edit,
+              color: Colors.white,
+            ),
+            onPressed: () {
+              if (_isEditing) {
+                // Save the changes and exit edit mode
+                setState(() {
+                  _isEditing = false;
+                });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Profile updated')),
+                );
+              } else {
+                setState(() {
+                  _isEditing = true;
+                });
+              }
+            },
+          ),
+        ],
+      ),
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -60,80 +95,66 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     CircleAvatar(
                       radius: 50,
+                      backgroundColor: Colors.black26,
                       backgroundImage: _profileImage != null
                           ? FileImage(_profileImage!)
-                          : const AssetImage('assets/profile.jpg')
-                      as ImageProvider,
-                      backgroundColor: Colors.black26,
+                          : null,
+                      child: _profileImage == null
+                          ? const Icon(
+                              Icons.person,
+                              size: 48,
+                              color: Colors.white,
+                            )
+                          : null,
                     ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.add_a_photo, color: Colors.white),
-                          onPressed: _pickImage,
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.delete, color: Colors.white),
-                          onPressed: _removeImage,
-                        ),
-                      ],
-                    ),
+                    if (_isEditing)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(
+                              Icons.add_a_photo,
+                              color: Colors.white,
+                            ),
+                            onPressed: _pickImage,
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete, color: Colors.white),
+                            onPressed: _removeImage,
+                          ),
+                        ],
+                      ),
                   ],
                 ),
                 const SizedBox(height: 16),
 
                 // اطلاعات قابل ویرایش
-                _buildEditableField('Name', nameController),
-                _buildEditableField('Email', emailController),
-                _buildEditableField('Delivery Address', addressController),
-                _buildEditableField('Password', passwordController, obscure: true),
+                _buildEditableField(
+                  'Name',
+                  nameController,
+                  enabled: _isEditing,
+                ),
+                _buildEditableField(
+                  'Email',
+                  emailController,
+                  enabled: _isEditing,
+                ),
+                _buildEditableField(
+                  'Delivery Address',
+                  addressController,
+                  enabled: _isEditing,
+                ),
+                _buildEditableField(
+                  'Password',
+                  passwordController,
+                  obscure: true,
+                  enabled: _isEditing,
+                ),
 
                 const SizedBox(height: 24),
 
-                // بخش‌های قابل کلیک
-                _buildSectionTile(Icons.payment, 'Payment Details'),
-                _buildSectionTile(Icons.history, 'Order History'),
-
-                const Spacer(),
-
-                // دکمه‌ها
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.black,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                        icon: const Icon(Icons.save),
-                        label: const Text('Save Changes'),
-                        onPressed: () {
-                          // ذخیره تغییرات
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Profile updated')),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.red,
-                          side: const BorderSide(color: Colors.red),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                        icon: const Icon(Icons.logout),
-                        label: const Text('Log out'),
-                        onPressed: () {
-                          // خروج
-                        },
-                      ),
-                    ),
-                  ],
-                ),
+                // بخش‌های قابل کلیک (حذف شد)
+                const SizedBox(height: 8),
               ],
             ),
           ),
@@ -142,13 +163,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildEditableField(String label, TextEditingController controller,
-      {bool obscure = false}) {
+  Widget _buildEditableField(
+    String label,
+    TextEditingController controller, {
+    bool obscure = false,
+    bool enabled = true,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white)),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
         const SizedBox(height: 4),
         Container(
           margin: const EdgeInsets.only(bottom: 16),
@@ -159,6 +190,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: TextField(
             controller: controller,
             obscureText: obscure,
+            enabled: enabled,
             decoration: const InputDecoration(
               contentPadding: EdgeInsets.all(12),
               border: InputBorder.none,
@@ -173,7 +205,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return ListTile(
       leading: Icon(icon, color: Colors.white),
       title: Text(title, style: const TextStyle(color: Colors.white)),
-      trailing: const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 16),
+      trailing: const Icon(
+        Icons.arrow_forward_ios,
+        color: Colors.white,
+        size: 16,
+      ),
       onTap: () {
         // عملکرد بخش
       },
